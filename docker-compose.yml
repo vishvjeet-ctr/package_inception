@@ -1,0 +1,222 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment:
+      PORT: "5000"
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GOOGLE_MODEL: ${GOOGLE_MODEL:-gemini-2.5-flash}
+      VERIFICATION_WORKER_URL: http://verification-worker:7001
+      SANDBOX_MANAGER_URL: http://sandbox-manager:7003
+      SANDBOX_MANAGER_TOKEN: ${SANDBOX_MANAGER_TOKEN:?Set SANDBOX_MANAGER_TOKEN in .env}
+      REPORT_DATABASE_PATH: /data/security-reports.sqlite
+    volumes:
+      - security-reports:/data
+    ports:
+      - "127.0.0.1:${API_PORT:-5000}:5000"
+    networks:
+      - app-private
+      - api-egress
+    depends_on:
+      verification-worker:
+        condition: service_healthy
+      sandbox-manager:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,uid=1000,gid=1000,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    cpus: 1.0
+    mem_limit: 768m
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  verification-worker:
+    build:
+      context: ./verification-worker
+      dockerfile: Dockerfile
+    environment:
+      WORKER_PORT: "7001"
+      WORKER_JOB_TIMEOUT_MS: ${WORKER_JOB_TIMEOUT_MS:-40000}
+      REGISTRY_TIMEOUT_MS: ${REGISTRY_TIMEOUT_MS:-8000}
+      HTTPS_PROXY: http://egress-proxy:3128
+      HTTP_PROXY: http://egress-proxy:3128
+      TMPDIR: /tmp
+    networks:
+      - app-private
+      - worker-proxy
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,uid=1000,gid=1000,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    cpus: 1.0
+    mem_limit: 512m
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:7001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  egress-proxy:
+    build:
+      context: ./egress-proxy
+      dockerfile: Dockerfile
+    networks:
+      - worker-proxy
+      - api-egress
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=1000,gid=1000,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 32
+    cpus: 0.25
+    mem_limit: 96m
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3128/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  mcp:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    command: ["node", "src/mcp/http-server.js"]
+    environment:
+      MCP_PORT: "7002"
+      MCP_BEARER_TOKEN: ${MCP_BEARER_TOKEN:?Set MCP_BEARER_TOKEN in .env}
+      VERIFICATION_WORKER_URL: http://verification-worker:7001
+      SANDBOX_MANAGER_URL: http://sandbox-manager:7003
+      SANDBOX_MANAGER_TOKEN: ${SANDBOX_MANAGER_TOKEN:?Set SANDBOX_MANAGER_TOKEN in .env}
+      REPORT_DATABASE_PATH: /data/security-reports.sqlite
+    ports:
+      - "127.0.0.1:${MCP_PORT:-7002}:7002"
+    volumes:
+      - security-reports:/data
+    networks:
+      - app-private
+      - mcp-host
+    depends_on:
+      verification-worker:
+        condition: service_healthy
+      sandbox-manager:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,uid=1000,gid=1000,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    cpus: 0.5
+    mem_limit: 384m
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:7002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  sandbox-manager:
+    build:
+      context: .
+      dockerfile: sandbox-manager/Dockerfile
+    environment:
+      PORT: "7003"
+      SANDBOX_MANAGER_TOKEN: ${SANDBOX_MANAGER_TOKEN:?Set SANDBOX_MANAGER_TOKEN in .env}
+      SANDBOX_IMAGE: ${SANDBOX_IMAGE:-}
+      HTTPS_PROXY: http://egress-proxy:3128
+      HTTP_PROXY: http://egress-proxy:3128
+    user: "1000:1000"
+    group_add:
+      - "0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - app-private
+      - worker-proxy
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    cpus: 1.0
+    mem_limit: 512m
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:7003/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+networks:
+  app-private:
+    internal: true
+  worker-proxy:
+    internal: true
+  api-egress:
+    driver: bridge
+  mcp-host:
+    driver: bridge
+
+volumes:
+  security-reports:

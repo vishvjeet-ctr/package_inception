@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+node_modules
+verification-worker/node_modules
+**/node_modules
+tests
+coverage
+npm-debug.log*
+*.tgz
+*.tar
+*.tar.gz
+*.zip
+*.whl
+__pycache__

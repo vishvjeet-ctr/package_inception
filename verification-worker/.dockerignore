@@ -1,0 +1,10 @@
+.env
+.env.*
+.git
+node_modules
+npm-debug.log*
+*.tgz
+*.tar
+*.tar.gz
+*.zip
+*.whl

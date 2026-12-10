@@ -1,0 +1,11 @@
+# Isolated sandbox manager
+
+This dependency-free Node.js service listens on port `7003`. It exposes authenticated `POST /jobs`, `GET /jobs/:jobId`, `GET /jobs/:jobId/report`, and `POST /jobs/:jobId/cancel` routes. Configure `SANDBOX_MANAGER_TOKEN` with 32–256 URL-safe characters. Clients may send `Authorization: Bearer …` or `X-Sandbox-Manager-Token: …`.
+
+The manager bounds concurrency, queue size, retained jobs, request bodies, artifact bytes, archive expansion, output, and job duration. It requires `HTTPS_PROXY` for fixed npm/PyPI registry requests and does not follow redirects or registry-provided metadata URLs.
+
+`STATIC_INSPECTION` checks bounded npm tarballs and PyPI source tarballs without extraction or execution. npm-only dynamic profiles require `SANDBOX_IMAGE` to name an already-present immutable image digest (`repository@sha256:<64 lowercase hex>`) or local image ID (`sha256:<64 lowercase hex>`). The service never pulls images and rejects configured images with declared volumes. The image must provide `timeout`, `/bin/sh`, Node.js, and npm. The manager sends only the verified artifact to a fixed profile harness; callers cannot supply commands. Containers use UID/GID `1000:1000`, no network, a read-only root, no mounts, dropped capabilities, `no-new-privileges`, default seccomp, resource/PID limits, bounded no-exec tmpfs, and automatic removal. On startup, the manager also removes any previously labeled containers. The allowlisted `ADVISORY_REACHABILITY` and `COMPATIBILITY_TEST` profile names return `NOT_AVAILABLE`; they are not executed.
+
+Reports never issue `ALLOW`: passing a bounded profile or finding no configured static indicator is only an incomplete observation. The harness does not provide comprehensive behavior monitoring. Job creation may include `verificationReport`, a bounded JSON object whose package/packageName, ecosystem, and exact version must match. Its original report, vulnerabilities, and advisory status are retained; confirmed vulnerabilities and `BLOCK` verdicts cannot be downgraded by sandbox observations. Verification-report data is never used to construct container commands.
+
+Run focused tests with `npm test` from this directory. The benign Docker smoke test is skipped unless `RUN_SANDBOX_MANAGER_DOCKER_SMOKE=1` and a trusted `SANDBOX_IMAGE` digest are explicitly configured.

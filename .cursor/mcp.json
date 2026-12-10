@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "slopsquat-shield": {
+      "url": "http://127.0.0.1:7002/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:SLOPSQUAT_MCP_TOKEN}"
+      }
+    }
+  }
+}

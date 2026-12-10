@@ -1,0 +1,43 @@
+name: Dependency policy
+
+on:
+  pull_request:
+    paths:
+      - package.json
+      - package-lock.json
+      - requirements.txt
+      - .github/workflows/dependency-policy.yml
+
+permissions:
+  contents: read
+
+jobs:
+  verify-changed-dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Create ephemeral MCP token for Compose configuration
+        run: |
+          token="$(node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64url'))")"
+          echo "MCP_BEARER_TOKEN=$token" >> "$GITHUB_ENV"
+      - name: Start isolated verification services
+        run: docker compose up --build -d api verification-worker egress-proxy
+      - name: Wait for the API
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:5000/health > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          docker compose logs --tail 100 api verification-worker egress-proxy
+          exit 1
+      - name: Verify new and changed locked dependencies
+        run: node scripts/check-dependency-policy.js "${{ github.event.pull_request.base.sha }}"
+      - name: Stop verification services
+        if: always()
+        run: docker compose down --volumes
