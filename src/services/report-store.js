@@ -44,6 +44,20 @@ export function createReportStore({ dbPath = ':memory:', maxRows = 5_000 } = {})
     ORDER BY created_at DESC
     LIMIT ?
   `)
+  const countReports = database.prepare('SELECT COUNT(*) AS count FROM reports')
+  const countUniquePackages = database.prepare(`
+    SELECT COUNT(DISTINCT ecosystem || ':' || package_name) AS count FROM reports
+  `)
+  const countVerdicts = database.prepare(`
+    SELECT verdict, COUNT(*) AS count FROM reports GROUP BY verdict
+  `)
+  const listReports = database.prepare(`
+    SELECT id, report_type, package_name, ecosystem, version, verdict,
+      report_json, integrity_sha256, created_at
+    FROM reports
+    ORDER BY created_at DESC, id DESC
+    LIMIT ? OFFSET ?
+  `)
   const pruneReports = database.prepare(`
     DELETE FROM reports
     WHERE id NOT IN (
@@ -95,6 +109,49 @@ export function createReportStore({ dbPath = ':memory:', maxRows = 5_000 } = {})
     },
     get(ecosystem, packageName, limit = 20) {
       return getPackageReports.all(ecosystem, packageName, limit).map(decode)
+    },
+    list({ limit = 100, offset = 0 } = {}) {
+      const verdictCounts = { ALLOW: 0, BLOCK: 0, NEEDS_REVIEW: 0 }
+      for (const row of countVerdicts.all()) {
+        if (row.verdict in verdictCounts) verdictCounts[row.verdict] = row.count
+      }
+      return {
+        total: countReports.get().count,
+        uniquePackages: countUniquePackages.get().count,
+        verdictCounts,
+        reports: listReports.all(limit, offset).map((row) => {
+          const integrityVerified = hashReport(row.report_json) === row.integrity_sha256
+          const report = integrityVerified ? JSON.parse(row.report_json) : null
+          const vulnerabilityCount = row.report_type === 'dependency-tree'
+            ? (Array.isArray(report?.dependencies) ? report.dependencies : []).reduce(
+              (count, dependency) => count + (dependency?.advisories?.length ?? 0),
+              0,
+            )
+            : Array.isArray(report?.vulnerabilities)
+              ? report.vulnerabilities.length
+              : null
+          return {
+            reportId: row.id,
+            reportType: row.report_type,
+            package: row.package_name,
+            ecosystem: row.ecosystem,
+            version: row.version,
+            verdict: row.verdict,
+            ...(typeof report?.analysisStatus === 'string'
+              ? { analysisStatus: report.analysisStatus }
+              : {}),
+            reportCreatedAt: row.created_at,
+            reportIntegrity: {
+              algorithm: 'sha256',
+              digest: row.integrity_sha256,
+              verified: integrityVerified,
+            },
+            ...(vulnerabilityCount !== null
+              ? { vulnerabilityCount }
+              : {}),
+          }
+        }),
+      }
     },
     close() {
       database.close()

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7f3">
+    <meta name="description" content="Inspect package security and connect SlopSquat Shield to MCP-compatible AI agents.">
+    <title>Overview · SlopSquat Shield</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <a class="brand sidebar-brand" href="#overview" aria-label="SlopSquat Shield overview">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <path d="M16 3.5 27 8v7.4c0 6.1-4.2 10.8-11 13.1C9.2 26.2 5 21.5 5 15.4V8l11-4.5Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="m11.3 16.3 3.1 3.1 6.6-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span class="brand-name">SlopSquat <strong>Shield</strong></span>
+        </a>
+        <div class="workspace-switcher">
+          <span class="workspace-avatar">S</span>
+          <span class="workspace-name"><strong>Local workspace</strong><small>Personal</small></span>
+          <span class="workspace-chevron" aria-hidden="true">⌄</span>
+        </div>
+        <nav class="side-nav" aria-label="Main navigation">
+          <span class="nav-group-label">WORKSPACE</span>
+          <a class="nav-item" href="#overview" data-page="overview"><span class="nav-icon">⌂</span>Overview</a>
+          <a class="nav-item" href="#scans" data-page="scans"><span class="nav-icon">◉</span>Security scans</a>
+          <a class="nav-item" href="#packages" data-page="packages"><span class="nav-icon">◇</span>Package explorer</a>
+          <a class="nav-item" href="#dependencies" data-page="dependencies"><span class="nav-icon">⑂</span>Dependency analysis</a>
+          <a class="nav-item" href="#sandbox" data-page="sandbox"><span class="nav-icon">⬡</span>Sandbox investigations</a>
+          <a class="nav-item" href="#reports" data-page="reports"><span class="nav-icon">▤</span>Security reports</a>
+          <span class="nav-group-label nav-group-spaced">DEVELOPER</span>
+          <a class="nav-item" href="#mcp" data-page="mcp"><span class="nav-icon">⌘</span>MCP connections</a>
+          <a class="nav-item" href="#api-keys" data-page="api-keys"><span class="nav-icon">⌑</span>API keys<span class="nav-status">N/A</span></a>
+          <a class="nav-item" href="#usage" data-page="usage"><span class="nav-icon">▥</span>Usage &amp; activity<span class="nav-status">N/A</span></a>
+          <a class="nav-item" href="#documentation" data-page="documentation"><span class="nav-icon">▧</span>Documentation</a>
+          <span class="nav-group-label nav-group-spaced">SETTINGS</span>
+          <a class="nav-item" href="#settings" data-page="settings"><span class="nav-icon">⚙</span>General settings</a>
+          <span class="nav-item nav-item-disabled" title="No team or user-management API is configured"><span class="nav-icon">♧</span>Team &amp; workspace<span class="nav-status">N/A</span></span>
+        </nav>
+        <div class="sidebar-bottom">
+          <span class="sidebar-security-icon">✓</span>
+          <span><strong>Protected by design</strong><small>Local, evidence-backed checks</small></span>
+        </div>
+      </aside>
+      <div class="main-shell">
+      <header class="topbar">
+        <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse or expand sidebar">☷</button>
+        <button class="mobile-menu" id="mobile-menu" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
+        <div class="topbar-breadcrumb"><span>Workspace</span><span class="breadcrumb-divider">/</span><strong id="current-page-name">Overview</strong></div>
+        <a class="brand topbar-brand" href="#overview" aria-label="SlopSquat Shield home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <path d="M16 3.5 27 8v7.4c0 6.1-4.2 10.8-11 13.1C9.2 26.2 5 21.5 5 15.4V8l11-4.5Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="m11.3 16.3 3.1 3.1 6.6-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span>SlopSquat <strong>Shield</strong></span>
+        </a>
+        <div class="topbar-note" id="api-status"><span class="live-dot"></span> Checking API</div>
+      </header>
+
+      <main id="page-content" tabindex="-1">
+        <section class="intro">
+          <div class="eyebrow"><span class="eyebrow-line"></span> MCP CONNECTION</div>
+          <h1>Bring package security<br>into your <span>AI workflow.</span></h1>
+          <p>Connect your favorite AI agent to verify packages, inspect archives, and review dependency trees with SlopSquat Shield.</p>
+        </section>
+
+        <section class="connect-grid" aria-label="Connect your AI agent">
+          <article class="card endpoint-card">
+            <div class="card-heading">
+              <div>
+                <div class="step-label"><span>01</span> YOUR SERVER</div>
+                <h2>Copy your MCP URL</h2>
+              </div>
+              <span class="transport-pill"><span class="transport-dot"></span> Streamable HTTP</span>
+            </div>
+            <p class="card-copy">This is the address your AI agent will use to reach the MCP server.</p>
+            <label class="field-label" for="endpoint">MCP endpoint</label>
+            <div class="input-action">
+              <input id="endpoint" type="url" spellcheck="false" autocomplete="url" value="http://127.0.0.1:7002/mcp" aria-describedby="endpoint-help">
+              <button id="copy-endpoint" class="button button-dark" type="button">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="10" rx="1.5"></rect><path d="M13 5V4.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v8A1.5 1.5 0 0 0 4.5 14H5"></path></svg>
+                Copy URL
+              </button>
+            </div>
+            <p class="field-help" id="endpoint-help">The default address matches the local Docker Compose setup. Change it if your MCP server uses a different URL.</p>
+
+            <div class="security-note">
+              <span class="lock-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20"><rect x="4" y="8.5" width="12" height="9" rx="2"></rect><path d="M6.5 8.5V6a3.5 3.5 0 1 1 7 0v2.5"></path></svg>
+              </span>
+              <p><strong>Keep your server private.</strong> MCP access requires the bearer token from your local <code>.env</code>. Don’t expose port 7002 publicly.</p>
+            </div>
+
+            <div class="token-field">
+              <label class="field-label" for="token">MCP bearer token</label>
+              <div class="input-action token-action">
+                <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste MCP_BEARER_TOKEN from .env" aria-describedby="token-help">
+                <button id="toggle-token" class="button button-light" type="button" aria-label="Show bearer token" aria-pressed="false">
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5Z"></path><circle cx="10" cy="10" r="2"></circle></svg>
+                  Show
+                </button>
+              </div>
+              <p class="field-help" id="token-help">Used only in this page to prepare your config. It is not sent to the API or saved in your browser.</p>
+            </div>
+          </article>
+
+          <article class="card config-card">
+            <div class="card-heading">
+              <div>
+                <div class="step-label"><span>02</span> YOUR AI AGENT</div>
+                <h2>Choose how to connect</h2>
+              </div>
+              <span class="agent-spark" aria-hidden="true">✳</span>
+            </div>
+            <p class="card-copy">Pick your agent for the right setup format, or use the universal MCP config.</p>
+
+            <div class="client-tabs" role="tablist" aria-label="AI agent">
+              <button class="client-tab" type="button" role="tab" id="tab-generic" aria-selected="true" aria-controls="config-panel" data-client="generic">Any MCP client</button>
+              <button class="client-tab" type="button" role="tab" id="tab-cursor" aria-selected="false" aria-controls="config-panel" data-client="cursor" tabindex="-1">Cursor</button>
+              <button class="client-tab" type="button" role="tab" id="tab-claude" aria-selected="false" aria-controls="config-panel" data-client="claude" tabindex="-1">Claude Code</button>
+              <button class="client-tab" type="button" role="tab" id="tab-antigravity" aria-selected="false" aria-controls="config-panel" data-client="antigravity" tabindex="-1">Antigravity</button>
+            </div>
+
+            <div class="setup-hint" id="setup-hint">Add this server to your agent’s MCP configuration.</div>
+            <div id="config-panel" class="code-panel" role="tabpanel" aria-labelledby="tab-generic">
+              <div class="code-topline"><span class="code-language" id="code-language">JSON CONFIG</span><span class="code-file" id="code-file">mcp.json</span></div>
+              <pre><code id="config-output"></code></pre>
+            </div>
+
+            <div class="config-actions">
+              <button id="copy-config" class="button button-accent" type="button" disabled>
+                <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="10" rx="1.5"></rect><path d="M13 5V4.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v8A1.5 1.5 0 0 0 4.5 14H5"></path></svg>
+                Copy setup
+              </button>
+              <span class="copy-caption" id="copy-caption">Enter your token to generate a ready-to-paste config.</span>
+            </div>
+            <p class="config-warning">The copied setup contains your token. Keep it in a private agent config and never commit it.</p>
+          </article>
+        </section>
+
+        <section class="capabilities" aria-labelledby="capabilities-title">
+          <div class="capabilities-heading">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-line"></span> READY WHEN YOU ARE</div>
+              <h2 id="capabilities-title">Your agent gets the full picture.</h2>
+            </div>
+            <p>One connection. Purpose-built package security tools.</p>
+          </div>
+          <div class="capability-grid">
+            <article class="capability">
+              <span class="capability-icon icon-shield" aria-hidden="true">✓</span>
+              <h3>Verify dependencies</h3>
+              <p>Review registry, advisory, and repository signals for npm and PyPI packages.</p>
+            </article>
+            <article class="capability">
+              <span class="capability-icon icon-scan" aria-hidden="true">⌕</span>
+              <h3>Inspect package archives</h3>
+              <p>Scan package source safely. Static inspection never executes package code.</p>
+            </article>
+            <article class="capability">
+              <span class="capability-icon icon-tree" aria-hidden="true">⑂</span>
+              <h3>Analyze dependency trees</h3>
+              <p>Check lockfiles, pinned versions, integrity data, and known advisories.</p>
+            </article>
+          </div>
+        </section>
+
+        <footer class="footer">
+          <span>SlopSquat Shield <span class="footer-divider">·</span> Built for safer package decisions</span>
+          <a href="https://modelcontextprotocol.io/" target="_blank" rel="noreferrer">About MCP <span aria-hidden="true">↗</span></a>
+        </footer>
+      </main>
+      </div>
+    </div>
+    <div class="sidebar-scrim" id="sidebar-scrim"></div>
+    <div class="toast" id="status-message" role="status" aria-live="polite"></div>
+  </body>
+</html>

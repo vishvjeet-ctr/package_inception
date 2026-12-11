@@ -44,7 +44,7 @@ export function determineSandboxEscalation(report) {
     executionTriggered: false,
     limitations: [
       'This deterministic recommendation does not start dynamic execution.',
-      'A calling analyst or coding agent must explicitly request a supported sandbox job.',
+      'Static inspection may be automatically escalated by the MCP verification tool; dynamic execution requires an explicit request.',
     ],
   }
 }

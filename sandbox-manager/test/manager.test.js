@@ -208,6 +208,13 @@ test('HTTP routes require bearer or custom token, enforce input policy, and retu
   })
   assert.equal(accepted.status, 202)
   const { jobId } = await accepted.json()
+  const jobsResponse = await fetch(`${base}/jobs`, {
+    headers: { authorization: `Bearer ${TOKEN}` },
+  })
+  const jobsList = await jobsResponse.json()
+  assert.equal(jobsResponse.status, 200)
+  assert.equal(jobsList.total, 1)
+  assert.equal(jobsList.jobs[0].jobId, jobId)
   await waitFor(async () => {
     const response = await fetch(`${base}/jobs/${jobId}`, { headers: { authorization: `Bearer ${TOKEN}` } })
     return response.ok && (await response.json()).status === 'COMPLETED'

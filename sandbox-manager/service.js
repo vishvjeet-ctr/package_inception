@@ -265,6 +265,14 @@ export class SandboxManager {
     }
   }
 
+  list({ limit = 100, offset = 0 } = {}) {
+    const jobs = [...this.jobs.values()]
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+      .slice(offset, offset + limit)
+      .map((job) => this.get(job.jobId))
+    return { jobs, total: this.jobs.size }
+  }
+
   getReport(jobId) {
     return this.jobs.get(jobId)?.report || null
   }
@@ -441,6 +449,11 @@ export function createService({ manager, token = process.env.SANDBOX_MANAGER_TOK
     }
     const url = new URL(request.url, 'http://sandbox-manager.internal')
     try {
+      if (request.method === 'GET' && url.pathname === '/jobs') {
+        const jobs = manager.list()
+        send(response, 200, jobs)
+        return
+      }
       if (request.method === 'POST' && url.pathname === '/jobs') {
         const body = await readJsonBody(request)
         const accepted = manager.submit(body)

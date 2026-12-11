@@ -149,6 +149,29 @@ export function createSandboxManagerClient({
   }
 
   return {
+    async health() {
+      try {
+        const response = await fetchImpl(`${managerUrl.replace(/\/+$/, '')}/health`, {
+          headers: { accept: 'application/json' },
+          signal: AbortSignal.timeout(Math.min(timeoutMs, 3_000)),
+        })
+        if (!response.ok) {
+          return {
+            status: 'unavailable',
+            message: `Sandbox manager health check returned HTTP ${response.status}.`,
+          }
+        }
+        const result = await response.json()
+        return result?.status === 'ok'
+          ? { status: 'available' }
+          : { status: 'unavailable', message: 'Sandbox manager health check returned an unexpected status.' }
+      } catch {
+        return { status: 'unavailable', message: 'Sandbox manager is unavailable or timed out.' }
+      }
+    },
+    listJobs() {
+      return request('/jobs')
+    },
     createJob(input, options) {
       return request('/jobs', { method: 'POST', body: input, ...options })
     },

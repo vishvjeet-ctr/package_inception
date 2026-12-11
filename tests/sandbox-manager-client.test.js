@@ -7,6 +7,29 @@ import {
   waitForSandboxJob,
 } from '../src/services/sandbox-manager-client.js'
 
+test('sandbox manager health distinguishes an unavailable optional service', async () => {
+  const available = createSandboxManagerClient({
+    managerUrl: 'http://sandbox-manager:7003/',
+    token: 'test-manager-token',
+    fetchImpl: async (url, options) => {
+      assert.equal(url, 'http://sandbox-manager:7003/health')
+      assert.equal(options.headers.authorization, undefined)
+      return new Response(JSON.stringify({ status: 'ok' }))
+    },
+  })
+  assert.deepEqual(await available.health(), { status: 'available' })
+
+  const unavailable = createSandboxManagerClient({
+    managerUrl: 'http://sandbox-manager:7003',
+    token: 'test-manager-token',
+    fetchImpl: async () => { throw new Error('connection refused') },
+  })
+  assert.deepEqual(await unavailable.health(), {
+    status: 'unavailable',
+    message: 'Sandbox manager is unavailable or timed out.',
+  })
+})
+
 test('sandbox manager client sends authenticated bounded job requests', async () => {
   const calls = []
   const client = createSandboxManagerClient({

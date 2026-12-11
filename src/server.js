@@ -1,17 +1,21 @@
-import { pathToFileURL } from 'node:url'
+import { dirname, join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import express from 'express'
 import { env } from './config/env.js'
 import { createConfiguredAgent } from './agent/create-agent.js'
-import { checkDependencyPolicy, verifyPackage } from './services/verification-worker-client.js'
+import { analyzeDependencyTree, checkDependencyPolicy, verifyPackage } from './services/verification-worker-client.js'
 import { createChatRouter } from './routes/chat.routes.js'
 import { createPackageRouter, createVerificationHistory } from './routes/package.routes.js'
 import { createSandboxRouter } from './routes/sandbox.routes.js'
 import { createRateLimiter } from './utils/rate-limit.js'
 import { createSandboxManagerClient } from './services/sandbox-manager-client.js'
 
+const publicDirectory = join(dirname(fileURLToPath(import.meta.url)), 'public')
+
 export function createApp({
   verifier = verifyPackage,
   policyChecker = checkDependencyPolicy,
+  dependencyAnalyzer = analyzeDependencyTree,
   agent = createConfiguredAgent(),
   history = createVerificationHistory({ dbPath: env.reportDatabasePath }),
   sandboxManager = createSandboxManagerClient(),
@@ -27,23 +31,33 @@ export function createApp({
     })
     next()
   })
+  app.use(express.static(publicDirectory))
 
-  app.get('/health', (req, res) => {
+  app.get('/health', async (req, res, next) => {
     const googleConfigured = Boolean(env.googleApiKey)
-    return res.status(200).json({
-      status: googleConfigured ? 'ok' : 'degraded',
-      services: {
-        api: 'available',
-        verificationWorker: 'configured',
-        gemini: googleConfigured ? 'configured' : 'not_configured',
-      },
-      uptimeSeconds: Math.floor(process.uptime()),
-    })
+    try {
+      const sandboxHealth = typeof sandboxManager.health === 'function'
+        ? await sandboxManager.health()
+        : { status: 'not_checked' }
+      return res.status(200).json({
+        status: googleConfigured ? 'ok' : 'degraded',
+        services: {
+          api: 'available',
+          verificationWorker: 'configured',
+          gemini: googleConfigured ? 'configured' : 'not_configured',
+          sandboxManager: sandboxHealth,
+        },
+        uptimeSeconds: Math.floor(process.uptime()),
+      })
+    } catch (error) {
+      return next(error)
+    }
   })
 
   app.use('/api/packages', createPackageRouter({
     verifyPackage: verifier,
     checkDependencyPolicy: policyChecker,
+    analyzeTree: dependencyAnalyzer,
     history,
     limiter: createRateLimiter({ windowMs: 60_000, max: 30 }),
   }))

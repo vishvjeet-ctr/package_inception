@@ -139,13 +139,32 @@ test('LangChain agent constructs with the worker-backed verification tool', () =
 
 test('MCP registers verify_dependency and returns structured verifier output', async () => {
   let registered
+  let sandboxRequest
   const server = {
     registerTool(name, config, handler) {
       registered = { name, config, handler }
     },
   }
-  const expected = { package: 'express', verdict: 'NEEDS_REVIEW', checks: {} }
-  registerVerificationTool(server, async () => expected)
+  const expected = {
+    package: 'express',
+    version: '4.21.2',
+    verdict: 'NEEDS_REVIEW',
+    versionInfo: { exists: true, resolved: '4.21.2' },
+    checks: {},
+  }
+  registerVerificationTool(
+    server,
+    async () => expected,
+    undefined,
+    async (input) => {
+      sandboxRequest = input
+      return {
+        jobId: '0123456789abcdef0123456789abcdef',
+        jobStatus: 'COMPLETED',
+        report: { status: 'COMPLETED', findings: ['install script metadata found'] },
+      }
+    },
+  )
   assert.equal(registered.name, 'verify_dependency')
 
   const result = await registered.handler({
@@ -161,9 +180,20 @@ test('MCP registers verify_dependency and returns structured verifier output', a
       executionTriggered: false,
       limitations: [
         'This deterministic recommendation does not start dynamic execution.',
-        'A calling analyst or coding agent must explicitly request a supported sandbox job.',
+        'Static inspection may be automatically escalated by the MCP verification tool; dynamic execution requires an explicit request.',
       ],
     },
+    reviewPriority: 'URGENT',
+    automaticSandboxReview: {
+      testProfile: 'STATIC_INSPECTION',
+      status: 'COMPLETED',
+      jobId: '0123456789abcdef0123456789abcdef',
+      reportId: null,
+      report: { status: 'COMPLETED', findings: ['install script metadata found'] },
+    },
   })
+  assert.equal(sandboxRequest.version, '4.21.2')
+  assert.equal(sandboxRequest.reason, 'INCOMPLETE_EVIDENCE')
+  assert.equal(sandboxRequest.testProfile, 'STATIC_INSPECTION')
   assert.equal(JSON.parse(result.content[0].text).verdict, 'NEEDS_REVIEW')
 })

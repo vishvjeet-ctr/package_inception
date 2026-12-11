@@ -29,6 +29,12 @@ docker compose logs --tail 100 api verification-worker egress-proxy mcp sandbox-
 
 The API is published on `http://127.0.0.1:5000`; the MCP endpoint is published only on `http://127.0.0.1:7002/mcp`. The worker port is never published.
 
+Open `http://127.0.0.1:5000` for the local developer dashboard. Security scans call the existing package verification API; reports and integrity status come from the shared SQLite report store. Dependency analysis currently supports npm `package-lock.json` v2/v3 and pinned PyPI `requirements.txt` files only. Sandbox job history is held in manager memory and is lost when that service restarts.
+
+The **MCP Connections** page preserves the setup flow for Cursor, Claude Code, Antigravity, and generic MCP clients. Paste `MCP_BEARER_TOKEN` from `.env` into the page to validate and preview a configuration; the token is masked in the preview, held only in page memory, and included only after confirming the copy action. Keep the copied config private and out of source control. The dashboard does not perform an MCP handshake because no browser-safe connection-test API exists. API-key management, usage analytics, team management, PDF export, and pnpm/yarn/poetry analysis are not implemented and are clearly marked in the UI.
+
+When a developer asks a connected coding agent to add dependencies, the agent can call `verify_dependencies_before_install` with the complete set of exact npm/PyPI package versions. A `NEEDS_REVIEW` result automatically requests a bounded `STATIC_INSPECTION` sandbox review when the exact published version is confirmed; the review is included with urgent priority in the tool result. The static profile does not execute package code. If an exact version cannot be confirmed or the sandbox is unavailable, the report says `NOT_RUN` or `NOT_AVAILABLE`. Installation is recommended only if every verification report is `ALLOW`; otherwise the agent should stop and report the findings. `ALLOW` covers only configured checks and is not a safety guarantee. The MCP server does not install packages or edit the agent's workspace; the connected agent performs those project changes.
+
 To enable the npm-only execution profiles, build the pinned local sandbox runtime and configure its immutable local image ID. This is optional; without it those profiles fail closed as `NOT_AVAILABLE`.
 
 ```powershell

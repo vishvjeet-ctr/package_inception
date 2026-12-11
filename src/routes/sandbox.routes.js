@@ -10,6 +10,14 @@ export function createSandboxRouter({
   const router = Router()
   router.use(limiter)
 
+  router.get('/jobs', async (req, res, next) => {
+    try {
+      return res.json(await managerClient.listJobs())
+    } catch (error) {
+      return next(error)
+    }
+  })
+
   router.post('/jobs', async (req, res, next) => {
     try {
       const body = req.body ?? {}
