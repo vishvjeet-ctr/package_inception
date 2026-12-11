@@ -102,6 +102,8 @@ export async function executeSandboxJob(input, context, dependencies) {
         artifact: archiveEvidence,
         staticInspection: inspection.status,
         sourceFilesScanned: inspection.scannedFiles,
+        sourceFindingsTruncated: inspection.findingsTruncated,
+        sourceOccurrencesTruncated: inspection.occurrencesTruncated,
         packageExecution: 'NOT_RUN',
         behaviorMonitoring: 'NOT_RUN',
       },

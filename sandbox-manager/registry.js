@@ -10,6 +10,9 @@ const MAX_EXPANDED_BYTES = 40 * 1024 * 1024
 const MAX_FILE_BYTES = 2 * 1024 * 1024
 const MAX_ENTRIES = 2000
 const MAX_SCANNED_FILES = 500
+const MAX_FINDINGS = 200
+const MAX_FINDING_OCCURRENCES = 20
+const MAX_FINDING_LINES = 5
 const SOURCE_EXTENSIONS = new Set(['.js', '.cjs', '.mjs', '.ts', '.py', '.sh', '.json'])
 const INDICATORS = [
   ['dynamic-code-evaluation', /\beval\s*\(|\bnew\s+Function\s*\(/g],
@@ -295,15 +298,58 @@ function validateArchivePath(value) {
     value.split('/').every((part) => part !== '..' && part !== '.')
 }
 
+function findOccurrences(content, pattern) {
+  pattern.lastIndex = 0
+  let count = 0
+  let lineNumber = 1
+  let cursor = 0
+  const lineNumbers = []
+
+  for (const match of content.matchAll(pattern)) {
+    const segment = content.slice(cursor, match.index)
+    for (const character of segment) {
+      if (character === '\n') lineNumber += 1
+    }
+    cursor = match.index + match[0].length
+    count += 1
+    if (lineNumbers.length < MAX_FINDING_LINES && !lineNumbers.includes(lineNumber)) {
+      lineNumbers.push(lineNumber)
+    }
+    if (count > MAX_FINDING_OCCURRENCES) {
+      return {
+        occurrences: MAX_FINDING_OCCURRENCES,
+        occurrencesTruncated: true,
+        lineNumbers,
+      }
+    }
+  }
+
+  return { occurrences: count, occurrencesTruncated: false, lineNumbers }
+}
+
 export function inspectTarGzip(archive, ecosystem) {
   let expanded
   try {
     expanded = gunzipSync(archive, { maxOutputLength: MAX_EXPANDED_BYTES + 1 })
   } catch {
-    return { status: 'INCONCLUSIVE', findings: [], scannedFiles: 0, reason: 'Archive decompression failed or exceeded its expansion limit.' }
+    return {
+      status: 'INCONCLUSIVE',
+      findings: [],
+      findingsTruncated: false,
+      occurrencesTruncated: false,
+      scannedFiles: 0,
+      reason: 'Archive decompression failed or exceeded its expansion limit.',
+    }
   }
   if (expanded.length > MAX_EXPANDED_BYTES) {
-    return { status: 'INCONCLUSIVE', findings: [], scannedFiles: 0, reason: 'Expanded archive exceeds the 40 MB limit.' }
+    return {
+      status: 'INCONCLUSIVE',
+      findings: [],
+      findingsTruncated: false,
+      occurrencesTruncated: false,
+      scannedFiles: 0,
+      reason: 'Expanded archive exceeds the 40 MB limit.',
+    }
   }
 
   const findings = []
@@ -313,6 +359,8 @@ export function inspectTarGzip(archive, ecosystem) {
   let scannedFiles = 0
   let pendingPaxPath
   let incomplete = false
+  let findingsTruncated = false
+  let occurrencesTruncated = false
   let manifest = null
   let manifestError = null
   try {
@@ -369,13 +417,18 @@ export function inspectTarGzip(archive, ecosystem) {
             const content = expanded.subarray(dataOffset, end).toString('utf8')
             scannedFiles += 1
             for (const [id, pattern] of INDICATORS) {
-              pattern.lastIndex = 0
-              const occurrences = [...content.matchAll(pattern)].length
-              if (occurrences) {
+              const occurrenceResult = findOccurrences(content, pattern)
+              if (occurrenceResult.occurrencesTruncated) occurrencesTruncated = true
+              if (occurrenceResult.occurrences) {
+                if (findings.length >= MAX_FINDINGS) {
+                  incomplete = true
+                  findingsTruncated = true
+                  continue
+                }
                 findings.push({
                   type: id,
                   path,
-                  occurrences: Math.min(occurrences, 20),
+                  ...occurrenceResult,
                   detail: 'Potentially sensitive API references were found in source text; this does not establish malicious behavior.',
                 })
               }
@@ -388,24 +441,44 @@ export function inspectTarGzip(archive, ecosystem) {
       offset = next
     }
   } catch (error) {
-    return { status: 'INCONCLUSIVE', findings, scannedFiles, reason: error.message }
+    return {
+      status: 'INCONCLUSIVE',
+      findings,
+      findingsTruncated,
+      occurrencesTruncated,
+      scannedFiles,
+      reason: error.message,
+    }
   }
   if (entryCount === 0) {
-    return { status: 'INCONCLUSIVE', findings, scannedFiles, reason: 'Archive contained no tar entries.' }
+    return {
+      status: 'INCONCLUSIVE',
+      findings,
+      findingsTruncated,
+      occurrencesTruncated,
+      scannedFiles,
+      reason: 'Archive contained no tar entries.',
+    }
   }
   if (scannedFiles >= MAX_SCANNED_FILES) incomplete = true
-  const warning = incomplete
-    ? 'One or more archive files were not fully scanned because configured limits were reached.'
-    : findings.length
+  const warnings = []
+  if (incomplete) warnings.push('One or more configured scan limits were reached; inspection may be incomplete.')
+  if (findingsTruncated) warnings.push(`The findings list was capped at ${MAX_FINDINGS} entries; additional indicators may be present.`)
+  if (occurrencesTruncated) warnings.push(`Per-finding occurrence counts were capped at ${MAX_FINDING_OCCURRENCES}.`)
+  if (!warnings.length) {
+    warnings.push(findings.length
       ? 'Static indicators need manual review; their presence alone does not prove malicious behavior.'
-      : 'No configured static indicators were found; this is not evidence that the package is safe.'
+      : 'No configured static indicators were found; this is not evidence that the package is safe.')
+  }
   return {
     status: findings.length || incomplete ? 'NEEDS_REVIEW' : 'INCONCLUSIVE',
     findings,
+    findingsTruncated,
+    occurrencesTruncated,
     scannedFiles,
     manifest,
     manifestError,
-    warning,
+    warning: warnings.join(' '),
     ecosystem,
   }
 }

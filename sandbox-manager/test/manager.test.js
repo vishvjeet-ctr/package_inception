@@ -170,6 +170,64 @@ test('static inspection is bounded, non-executing, and never turns an advisory i
   assert.ok(result.findings.some(({ type }) => type === 'environment-access'))
 })
 
+test('static sandbox jobs verify and scan the exact artifact without Docker execution', async (context) => {
+  const archive = makeTarGzip({
+    'package/package.json': JSON.stringify({ name: 'example-package', version: '1.2.3' }),
+    'package/index.js': 'eval("x")',
+  })
+  const manager = new SandboxManager({
+    config: managerConfig(),
+    registry: {
+      httpsProxy: 'http://egress-proxy:3128',
+      async fetchArtifact(input) {
+        assert.equal(input.packageName, 'example-package')
+        assert.equal(input.version, '1.2.3')
+        return {
+          archive,
+          sha256: 'a'.repeat(64),
+          artifactHost: 'registry.npmjs.org',
+        }
+      },
+    },
+  })
+  context.after(() => manager.close())
+
+  const job = manager.submit(validInput())
+  await waitFor(() => manager.get(job.jobId).status === 'COMPLETED')
+  const report = manager.getReport(job.jobId)
+  assert.equal(report.status, 'NEEDS_REVIEW')
+  assert.equal(report.observations.artifact.artifactIntegrity, 'PASSED')
+  assert.equal(report.observations.packageExecution, 'NOT_RUN')
+  assert.equal(report.observations.sourceFilesScanned, 2)
+  assert.equal(report.observations.sourceFindingsTruncated, false)
+  assert.equal(report.findings.find(({ type }) => type === 'dynamic-code-evaluation').lineNumbers[0], 1)
+})
+
+test('static findings include bounded source locations and cap repetitive matches', () => {
+  const archive = makeTarGzip({
+    'package/index.js': Array.from({ length: 40 }, () => 'eval("x")').join('\n'),
+  })
+  const result = inspectTarGzip(archive, 'npm')
+  const finding = result.findings.find(({ type }) => type === 'dynamic-code-evaluation')
+  assert.equal(finding.occurrences, 20)
+  assert.equal(finding.occurrencesTruncated, true)
+  assert.deepEqual(finding.lineNumbers, [1, 2, 3, 4, 5])
+  assert.equal(result.occurrencesTruncated, true)
+  assert.match(result.warning, /occurrence counts were capped/)
+})
+
+test('static report size is bounded when many files contain indicators', () => {
+  const files = Object.fromEntries(Array.from({ length: 250 }, (_, index) => [
+    `package/source-${index}.js`,
+    'eval("x")',
+  ]))
+  const result = inspectTarGzip(makeTarGzip(files), 'npm')
+  assert.equal(result.status, 'NEEDS_REVIEW')
+  assert.equal(result.findings.length, 200)
+  assert.equal(result.findingsTruncated, true)
+  assert.match(result.warning, /findings list was capped/)
+})
+
 test('HTTP routes require bearer or custom token, enforce input policy, and return reports', async (context) => {
   const manager = new SandboxManager({
     config: managerConfig(),
